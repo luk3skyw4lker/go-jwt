@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/luk3skyw4lker/go-jwt/v2/encoder"
 	"github.com/luk3skyw4lker/go-jwt/v2/utils"
@@ -19,6 +20,10 @@ var (
 	// ErrUnreadableHeader reports a first segment that does not decode to a
 	// JSON object.
 	ErrUnreadableHeader = errors.New("token header is not readable JSON")
+
+	// ErrPaddedSegment reports a token with base64 padding presented to a
+	// generator that does not pad. JWS segments are unpadded (RFC 7515 §2).
+	ErrPaddedSegment = errors.New("token segments must not be padded")
 )
 
 type Hmac interface {
@@ -95,6 +100,13 @@ func (g *JWTGenerator) Verify(jwt string) (bool, error) {
 	header, payload, signature, err := utils.SplitToken(jwt)
 	if err != nil {
 		return false, err
+	}
+
+	// The decoder accepts padding whether or not it was asked for, so a
+	// padded copy of an unpadded token would otherwise verify as a second
+	// spelling of it.
+	if !g.options.ShouldPad && strings.ContainsRune(jwt, '=') {
+		return false, ErrPaddedSegment
 	}
 
 	if err := g.checkAlgorithm(header); err != nil {

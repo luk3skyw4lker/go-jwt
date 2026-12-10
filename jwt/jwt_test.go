@@ -229,4 +229,32 @@ func TestVerifyRejectsAlteredSignatureEncodings(t *testing.T) {
 	}
 }
 
+// TestVerifyRejectsPaddingWhenUnpadded: JWS segments are unpadded base64url
+// (RFC 7515 §2), so a generator that does not pad must not accept a padded
+// copy of its own token as a second valid spelling of it.
+func TestVerifyRejectsPaddingWhenUnpadded(t *testing.T) {
+	g := generator(t, "secret")
+
+	token, err := g.Generate([]byte(`{"sub":"alice"}`))
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+
+	parts := strings.Split(token, ".")
+	for name, variant := range map[string]string{
+		"signature": token + "=",
+		"header":    parts[0] + "=." + parts[1] + "." + parts[2],
+	} {
+		t.Run(name, func(t *testing.T) {
+			ok, err := g.Verify(variant)
+			if ok {
+				t.Fatalf("a padded token verified on an unpadded generator: %q", variant)
+			}
+			if err == nil {
+				t.Fatal("a padded token was refused without saying why")
+			}
+		})
+	}
+}
+
 const base64URLAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
