@@ -200,3 +200,33 @@ func TestTokenMatchesRFC7515(t *testing.T) {
 		t.Fatalf("signature = %q, want %q (HMAC-SHA256 over header.payload)", parts[2], want)
 	}
 }
+
+// TestVerifyRejectsAlteredSignatureEncodings covers signature malleability. An
+// HS256 signature is 32 bytes, 43 characters, and its last character carries
+// two bits no byte uses: the three other characters sharing its top four bits
+// used to decode to the same signature and verify.
+func TestVerifyRejectsAlteredSignatureEncodings(t *testing.T) {
+	g := generator(t, "secret")
+
+	token, err := g.Generate([]byte(`{"sub":"alice"}`))
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+
+	last := token[len(token)-1]
+	code := strings.IndexByte(base64URLAlphabet, last)
+	if code < 0 {
+		t.Fatalf("last character %q is not in the alphabet", last)
+	}
+
+	for low := 1; low < 4; low++ {
+		variant := token[:len(token)-1] + string(base64URLAlphabet[code^low])
+
+		ok, _ := g.Verify(variant)
+		if ok {
+			t.Fatalf("a token with a re-encoded signature verified: %q", variant)
+		}
+	}
+}
+
+const base64URLAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
