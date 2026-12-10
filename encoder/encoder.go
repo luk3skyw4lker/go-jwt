@@ -14,6 +14,11 @@ var (
 	ErrNoData                    = errors.New("no data provided to encode")
 	ErrWrongPadding              = errors.New("padding is wrong for base64url pattern")
 	ErrCharOutsideAlphabet       = errors.New("char is outside of base64url alphabet")
+
+	// ErrNonCanonicalEncoding reports input whose last character sets bits
+	// that no decoded byte uses. Such input decodes to the same bytes as the
+	// canonical encoding, so accepting it would give one value many spellings.
+	ErrNonCanonicalEncoding = errors.New("base64url input is not canonically encoded")
 )
 
 // This is the URL safe version of base64, which is the one commonly used for JWT generation
@@ -51,8 +56,9 @@ func NewEncoder(alphabet string) (*Encoder, error) {
 		enc.decodeMap[alphabet[i]] = uint8(i)
 	}
 
-	// The padding character is ignored anyway, so this is just to prevent a error
-	enc.decodeMap[int([]rune("=")[0])] = 0
+	// The padding character is deliberately left out of the decode map:
+	// DecodeBase64Url strips well-formed trailing padding itself, and an '='
+	// anywhere else must be rejected rather than decoded as a zero.
 
 	return &enc, nil
 }
@@ -128,11 +134,24 @@ func (e *Encoder) EncodeBase64UrlString(data string, shouldPad bool) (string, er
 // promised by the caller. It used to be neither read nor honoured, which left
 // every padded string decoding to one or two trailing zero bytes too many —
 // enough to make a padded token fail to verify against its own signature.
+//
+// Decoding is strict, like encoding/base64's Strict mode: padding, when
+// present, must be exactly what completes the final group, '=' may appear
+// nowhere else, and the unused low bits of a two- or three-character final
+// group must be zero. Each byte string therefore has exactly one unpadded and
+// one padded spelling. Callers that must refuse padding altogether, such as
+// JWS segments (RFC 7515 §2), have to check for it themselves.
 func (e *Encoder) DecodeBase64Url(data string, padded bool) ([]byte, error) {
-	if padIndex := strings.Index(data, "="); padIndex != -1 && padIndex < len(data)-2 {
+	if trimmed := strings.TrimRight(data, string(padChar)); len(trimmed) != len(data) {
+		pads := len(data) - len(trimmed)
+		if len(data)%4 != 0 || pads > 2 || len(trimmed)%4 == 0 {
+			return nil, ErrWrongPadding
+		}
+		data = trimmed
+	}
+	if strings.ContainsRune(data, padChar) {
 		return nil, ErrWrongPadding
 	}
-	data = strings.TrimRight(data, string(padChar))
 
 	dataLen := len(data)
 	remainder := dataLen % 4
@@ -193,6 +212,11 @@ func (e *Encoder) DecodeBase64Url(data string, padded bool) ([]byte, error) {
 			return nil, err
 		}
 
+		// Only the top two bits of the second character are used.
+		if secondCode&0x0f != 0 {
+			return nil, ErrNonCanonicalEncoding
+		}
+
 		buffer := firstCode<<18 | secondCode<<12
 		result[j] = byte(buffer >> 16)
 	} else if remainder == 3 {
@@ -207,6 +231,11 @@ func (e *Encoder) DecodeBase64Url(data string, padded bool) ([]byte, error) {
 		thirdCode, err := e.codeAt(data, i+2)
 		if err != nil {
 			return nil, err
+		}
+
+		// Only the top four bits of the third character are used.
+		if thirdCode&0x03 != 0 {
+			return nil, ErrNonCanonicalEncoding
 		}
 
 		buffer := firstCode<<18 | secondCode<<12 | thirdCode<<6
