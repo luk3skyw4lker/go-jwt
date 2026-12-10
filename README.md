@@ -163,6 +163,14 @@ func main() {
 
 You can generate padded data for your JWTs using the `shouldPad` option set to true, although it's not recommended and it's not in accordance with the JWT spec, you can do it here, the default option for this is false.
 
+### What `Verify` does and does not check
+
+`Verify` checks only that the token is well formed, that its `alg` header names the generator's
+algorithm, and that the signature is valid for that algorithm and key. It does **not** read the
+payload, so it does not validate any claims: an expired (`exp`), not-yet-valid (`nbf`), wrongly
+addressed (`aud`) or wrongly issued (`iss`) token still verifies. Decode the payload after `Verify`
+succeeds and validate the claims your application relies on yourself.
+
 ## Custom Headers
 
 The library mainly uses a defaultHeader for all generated JWTs, but if you wan to customize your headers, you can do it, here's an example:
