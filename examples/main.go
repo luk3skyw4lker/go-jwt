@@ -17,7 +17,7 @@ import (
 var Base64 *encoder.Encoder = encoder.MustNewEncoder(encoder.Base64URLAlphabet)
 
 // you can swap it by hmac.New(crypto.SHA256, "your key")
-var hmacAlgorithm jwt.Hmac = utils.Must(rsa.New(crypto.SHA256, utils.RSAPrivateKey, utils.RSAPrivateKey))
+var hmacAlgorithm jwt.Hmac = utils.Must(rsa.New(crypto.SHA256, utils.RSAPrivateKey, utils.RSAPublicKey))
 var shouldPad = false
 
 func generate() string {
