@@ -1,5 +1,12 @@
 package utils
 
+// RSAPrivateKey is a fixed RSA private key published in this repository.
+//
+// Deprecated: this key is public knowledge — anyone can read it here and use
+// it to sign tokens your service would accept. It exists only for tests and
+// must never be used to sign or verify real tokens. Generate your own key pair
+// (for example with GenerateRSAKeyPair) and load it from secure storage. It is
+// kept only so as not to break the v2 API.
 const RSAPrivateKey = `
 -----BEGIN RSA PRIVATE KEY-----
 MIIEpAIBAAKCAQEAleVSof3Cb+GmY7PgcG7ONLk1+Sa0iHRRpUfADd//Kt0cDErx
@@ -30,6 +37,11 @@ awc2rLFX95oAQOJmpqmLiw6klxBoZraqCQueSW6/PdKWiCuifz8iZg==
 -----END RSA PRIVATE KEY-----
 `
 
+// RSAPublicKey is the public half of RSAPrivateKey.
+//
+// Deprecated: it pairs with RSAPrivateKey, a publicly known private key, so a
+// verifier configured with it accepts tokens signed by anyone. Never use it
+// for real tokens; generate your own key pair instead.
 const RSAPublicKey = `
 -----BEGIN RSA PUBLIC KEY-----
 MIIBCgKCAQEAleVSof3Cb+GmY7PgcG7ONLk1+Sa0iHRRpUfADd//Kt0cDErxAyGr

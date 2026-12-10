@@ -123,7 +123,13 @@ import (
 
 var Base64 *encoder.Encoder = encoder.MustNewEncoder(encoder.Base64URLAlphabet)
 
-var hmacAlgorithm jwt.Hmac = utils.Must(rsa.New(crypto.SHA256, utils.RSAPrivateKey, utils.RSAPublicKey))
+// Load your own key pair from secure storage. utils.GenerateRSAKeyPair(false)
+// makes a fresh one in memory, which is enough for trying the library out.
+// Never use utils.RSAPrivateKey / utils.RSAPublicKey: they are a publicly
+// known test key, and tokens signed with it can be forged by anyone.
+var privateKey, publicKey = utils.GenerateRSAKeyPair(false)
+
+var hmacAlgorithm jwt.Hmac = utils.Must(rsa.New(crypto.SHA256, privateKey, publicKey))
 var shouldPad = false
 
 func main() {
