@@ -46,12 +46,12 @@ func GenerateRSAKeyPair(writeOut bool) (string, string) {
 
 	if writeOut {
 		// Write private key to file.
-		if err := os.WriteFile("key.rsa", keyPEM, 0700); err != nil {
+		if err := os.WriteFile("key.rsa", keyPEM, 0600); err != nil {
 			panic(err)
 		}
 
 		// Write public key to file.
-		if err := os.WriteFile("key.rsa.pub", pubPEM, 0755); err != nil {
+		if err := os.WriteFile("key.rsa.pub", pubPEM, 0644); err != nil {
 			panic(err)
 		}
 	}
